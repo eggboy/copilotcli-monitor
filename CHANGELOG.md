@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Bumped the transitive `brace-expansion` dev dependency (via `eslint` ->
+  `minimatch`) from 5.0.6 to 5.0.9, clearing three denial-of-service
+  advisories. Lockfile only; the plugin does not load `node_modules` at
+  runtime, so this affects the lint toolchain rather than the menu bar.
+
 ## [1.1.0] - 2026-08-12
 
 The first tagged release. Adds cost reporting, fixes two correctness bugs and
