@@ -1,6 +1,6 @@
 {
   "name": "copilotcli-monitor",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A macOS menu bar plugin that shows real-time status of your [GitHub Copilot CLI](https://docs.github.com/en/copilot/github-copilot-in-the-cli) sessions. Built for [SwiftBar](https://github.com/swiftbar/SwiftBar) (also compatible with [xbar](https://xbarapp.com)).",
   "private": true,
   "scripts": {
