@@ -33,6 +33,19 @@ const MAX_OTHER_SESSIONS = 15;
 const requireSync = createRequire(import.meta.url);
 const MODULE_PATH = fileURLToPath(import.meta.url);
 
+// Single source of truth for the version, so a release only has to bump
+// package.json. A copy of this script deployed without the manifest alongside
+// it degrades to 'dev' rather than failing to render.
+const VERSION: string = (() => {
+  try {
+    const pkg = requireSync('../package.json') as { version?: unknown };
+    return typeof pkg.version === 'string' ? pkg.version : 'dev';
+  } catch {
+    return 'dev';
+  }
+})();
+const CHANGELOG_URL = 'https://github.com/eggboy/copilotcli-monitor/blob/main/CHANGELOG.md';
+
 // Set by the SwiftBar wrapper so click actions re-enter through the wrapper
 // (which knows how to locate a TypeScript runtime) instead of guessing one.
 const WRAPPER_PATH = process.env.COPILOT_MENUBAR_PLUGIN ?? '';
@@ -1244,6 +1257,13 @@ function renderNoSession(): void {
   emit('No active Copilot CLI session', CLR);
   sep();
   emit(`Session dir: ${SESSION_DIR}`, `size=12 ${CLR_SUB}`);
+  renderVersion();
+}
+
+// Emitted by every render path: SwiftBar gives no other indication of which
+// copy of the plugin is installed, which makes a stale deploy hard to spot.
+function renderVersion(): void {
+  emit(`Copilot CLI Monitor v${VERSION}`, `size=11 ${CLR_SUB} href="${CHANGELOG_URL}"`);
 }
 
 function render(stats: SessionStats, entry: SessionEntry, usage: SessionUsage | undefined, month: MonthUsage | null): void {
@@ -1480,6 +1500,7 @@ function render(stats: SessionStats, entry: SessionEntry, usage: SessionUsage | 
   sep();
   emit('Open Session Folder', `bash="open" param1="${sanitizeParam(entry.dir)}" terminal=false`);
   emit('Refresh', 'refresh=true');
+  renderVersion();
 }
 
 // ── Pin / Switch Session ───────────────────────────────────────────────
@@ -1603,5 +1624,6 @@ if (isEntrypoint) {
     emit('Copilot monitor error', `size=12 ${CLR}`);
     emit(truncate(firstLine(String(err instanceof Error ? err.message : err)), 90), `size=11 ${CLR_SUB}`);
     emit('Refresh', 'refresh=true');
+    renderVersion();
   }
 }

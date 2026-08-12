@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # <xbar.title>Copilot CLI Monitor</xbar.title>
+# <xbar.version>1.0.1</xbar.version>
 # <xbar.desc>Real-time monitoring of GitHub Copilot CLI sessions</xbar.desc>
 # <xbar.author>eggboy</xbar.author>
 # <xbar.var>string(COPILOT_MENUBAR_SCRIPT="${HOME}/scripts/copilot-menubar.ts"): Path to the helper script</xbar.var>

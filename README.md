@@ -133,6 +133,18 @@ The refresh interval is controlled by the filename. Rename the plugin to change 
 
 Install dev dependencies with `npm install` and install ShellCheck with `brew install shellcheck`. Then run `npm run lint` to check the TypeScript helper with ESLint and `scripts/*.sh` with ShellCheck. Use `npm run typecheck` for a strict TypeScript sanity check.
 
+## Releasing
+
+The running version is shown at the bottom of the menu; click it to open the [changelog](CHANGELOG.md).
+
+Cut a release with a single command:
+
+```bash
+npm version patch   # or: minor / major
+```
+
+That lints, typechecks, bumps `package.json`, mirrors the new number into the plugin's `xbar.version` header so SwiftBar's plugin browser agrees, then commits and tags it. Add the release notes to `CHANGELOG.md` before running it, and `git push --follow-tags` afterwards.
+
 ## License
 
 MIT
