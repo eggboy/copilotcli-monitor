@@ -10,13 +10,15 @@ A macOS menu bar plugin that shows real-time status of your [GitHub Copilot CLI]
 - **Tool calls** — total count across all tools used
 - **Token usage** — combined output + subagent tokens
 - **Conversation turns** — user and assistant message counts
+- **AIC cost** — billed AI Credits and their dollar value for the session, read from Copilot CLI's own per-request billing rows, with a drill-down breaking the spend down by model and by initiator (agent / user / sub-agent / compaction)
+- **Month-to-date cost** — total AI Credits and dollars billed so far in the current calendar month across every session on this machine, since Copilot bills monthly and a single session's cost does not show your actual exposure
 - **Todos** — in-progress / pending / blocked / done items pulled live from the per-session `session.db` SQLite store, with a drill-down for the full list
 - **Subagents** — active and completed subagents with duration, tool calls, and token stats
 - **Skills** — invoked skills with timestamps
 - **Inbox** — agent-to-agent inbox messages from `session.db` (unread items bolded)
 - **Hooks & MCP health** — recent `hook.end` failures and any failed MCP server connections; a ⚠️ replaces the menu-bar icon while problems are active
 - **Running tools** — currently executing tool calls
-- **Other sessions** — all other active Copilot CLI sessions in a submenu; click any session to switch the primary display to it (pin), and reset back to auto-selection at any time
+- **Other sessions** — all other active Copilot CLI sessions in a submenu; click any session to switch the primary display to it (pin), and reset back to auto-selection at any time. Each entry also shows that session's cost to date
 
 The GitHub Invertocat icon appears in your menu bar when a session is active. A grey dot shows when no sessions are running, and ⚠️ appears when the active session has hook or MCP failures.
 
@@ -99,10 +101,11 @@ SwiftBar (every 5s)
    - `workspace.yaml` — repository, branch, working directory, summary
    - `events.jsonl` — streaming event log with session start, messages, tool executions, subagent activity, skill invocations, hook outcomes, MCP connect/fail status, etc.
    - `session.db` — per-session SQLite store opened **read-only** for the todo list and agent inbox (Bun's built-in `bun:sqlite`, with a Node 22+ `node:sqlite` fallback; sessions whose runtime lacks SQLite simply skip those sections)
-   - `inuse.*.lock` — lock files indicating an actively running session
-4. Derived stats are cached at `~/.copilot/.comonitor-cache/<sessionId>.json`. On each tick the helper tail-reads only the new bytes appended to `events.jsonl`, so the 5 s budget stays tight even when the session-state directory has hundreds of historical sessions. Cache entries for deleted sessions are pruned automatically.
-5. Sessions are sorted by lock status (active first) then recency. The most recent active session gets the full display; other active sessions appear in a compact submenu
-6. Output follows the [SwiftBar plugin format](https://github.com/swiftbar/SwiftBar#plugin-api): pipe-delimited lines with styling parameters
+   - `inuse.<pid>.lock` — lock files written by a running session. A lock left behind by an abnormal exit is detected by checking whether its PID is still alive, so stale locks don't show up as active sessions
+4. Cost comes from a separate, cross-session store, `~/.copilot/session-store.db`, whose `assistant_usage_events` table holds one billing row per model request. The monitor sums `total_nano_aiu` (1e9 nano-AIC = 1 AIC, billed at $0.01) for every session it is about to draw using three indexed queries — a grouped total for all of them, a model/initiator breakdown for the primary, and a month-to-date total — which together cost roughly 3 ms. These figures are deliberately **not** cached: cost accrues per request, independent of the `events.jsonl` size that the stats cache is keyed on
+5. Derived stats are cached at `~/.copilot/.comonitor-cache/<sessionId>.json`. On each tick the helper tail-reads only the new bytes appended to `events.jsonl`, so the 5 s budget stays tight even when the session-state directory has hundreds of historical sessions. Lock scans are cached separately in `locks.json`, keyed on each session directory's mtime. Cache entries for deleted sessions are pruned automatically.
+6. Sessions are sorted by lock status (active first) then recency. The most recent active session gets the full display; other active sessions appear in a compact submenu
+7. Output follows the [SwiftBar plugin format](https://github.com/swiftbar/SwiftBar#plugin-api): pipe-delimited lines with styling parameters. Because that format splits each line on its **first** `|`, session-derived text (summaries, commit messages, tool output) has any `|` replaced with `│` and control characters stripped before it is emitted
 
 ## Configuration
 
@@ -119,7 +122,10 @@ The refresh interval is controlled by the filename. Rename the plugin to change 
 - **Copilot CLI only** — This monitors [GitHub Copilot in the CLI](https://docs.github.com/en/copilot/github-copilot-in-the-cli) (the terminal agent). It does **not** monitor Copilot Chat in VS Code, JetBrains, or other editors, as those use different session state mechanisms.
 - **macOS only** — SwiftBar and xbar are macOS applications. There is no Linux or Windows support.
 - **No live context-window meter** — Copilot CLI only emits authoritative token counts in `session.compaction_*` and `session.shutdown` events, so a useful live readout isn't possible before the first compaction. Per-turn events carry `outputTokens` only. The monitor reports cumulative output + subagent tokens instead.
-- **Todos / inbox require an SQLite-capable runtime** — Bun has `bun:sqlite` built in (recommended). Node 22 needs `--experimental-sqlite`; Node 24+ has `node:sqlite` enabled by default. Without one of those, the Todos and Inbox sections are hidden silently; the rest of the monitor continues to work.
+- **Todos / inbox / cost require an SQLite-capable runtime** — Bun has `bun:sqlite` built in (recommended). Node 22 needs `--experimental-sqlite`; Node 24+ has `node:sqlite` enabled by default. Without one of those, the Todos, Inbox, and cost sections are hidden silently; the rest of the monitor continues to work.
+- **Cost matches GitHub's billing basis, but is not an invoice** — the AIC figures are summed from Copilot CLI's own per-request billing rows. Every rate implied by those rows (`costPerBatch ÷ batchSize`, at $0.01/AIC) matches [GitHub's published per-token pricing](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing) exactly, across all models and all four token types, so the totals are denominated in real billing units. All initiators are included — GitHub tracks credits "across the entire session, including model calls, subagents, and background work like compaction" — as are cached-token reads, which bill at ~10% of the input rate and typically dominate the total. What the monitor does **not** model is plan allowances, included quota, or discounts, so it shows gross usage rather than an amount owed.
+- **The monitor only sees CLI sessions on this machine** — Copilot usage in an IDE, on github.com, or on another host draws from the same credit pool but is invisible here, so the month-to-date figure is a floor, not a total. For the authoritative counter, including your quota and reset date, use `gh api /copilot_internal/user --jq .quota_snapshots` (needs the `user` scope: `gh auth refresh -h github.com -s user`). On an organization or enterprise seat, that usage draws from a pooled allowance rather than being invoiced to you personally — a personal billing report (`gh api "/users/USER/settings/billing/usage?year=YYYY&month=M"`) will then show no Copilot lines at all.
+- **The monitor's total can exceed what `/usage` shows in the CLI** — the monitor deliberately counts every billed row. If the two disagree, the monitor's figure is the more conservative one to budget against.
 - **Read-only** — The monitor only reads session state files. It cannot control, pause, or interact with Copilot CLI sessions.
 - **Session discovery** — Sessions are discovered from `~/.copilot/session-state/`. If the Copilot CLI changes its session storage location or format, the monitor will need to be updated.
 

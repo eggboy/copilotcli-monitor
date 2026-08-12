@@ -42,13 +42,20 @@ if [[ -z "${HELPER}" || ! -f "${HELPER}" ]]; then
   exit 0
 fi
 
+# Absolute path to this wrapper, exported so the helper can build click
+# actions that re-enter through it. Re-invoking the runtime directly would
+# hand a .ts file to whichever interpreter is running us, which fails on Node
+# builds without native TypeScript support.
+COPILOT_MENUBAR_PLUGIN="${SCRIPT_DIR}/$(basename "${0}")"
+export COPILOT_MENUBAR_PLUGIN
+
 # Try runtimes in order: bun > tsx > npx tsx
 if command -v bun &>/dev/null; then
-  exec bun run "${HELPER}"
+  exec bun run "${HELPER}" "$@"
 elif command -v tsx &>/dev/null; then
-  exec tsx "${HELPER}"
+  exec tsx "${HELPER}" "$@"
 elif command -v npx &>/dev/null; then
-  exec npx --yes tsx "${HELPER}" 2>/dev/null
+  exec npx --yes tsx "${HELPER}" "$@" 2>/dev/null
 else
   # Exit 0 intentionally — non-zero causes SwiftBar to show an error badge
   echo "⚪ | size=14"
