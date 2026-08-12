@@ -9,6 +9,7 @@
     "lint:fix": "eslint scripts/copilot-menubar.ts --fix",
     "lint:shell": "find scripts -type f -name '*.sh' -print0 | xargs -0 shellcheck",
     "typecheck": "tsc --noEmit",
+    "release-notes": "./scripts/release-notes.sh",
     "sync-version": "sed -i '' \"s|<xbar.version>.*</xbar.version>|<xbar.version>${npm_package_version}</xbar.version>|\" scripts/copilot-monitor.5s.sh",
     "preversion": "npm run lint && npm run typecheck",
     "version": "npm run sync-version && git add scripts/copilot-monitor.5s.sh"

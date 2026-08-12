@@ -145,6 +145,15 @@ npm version patch   # or: minor / major
 
 That lints, typechecks, bumps `package.json`, mirrors the new number into the plugin's `xbar.version` header so SwiftBar's plugin browser agrees, then commits and tags it. Add the release notes to `CHANGELOG.md` before running it, and `git push --follow-tags` afterwards.
 
+Then publish the GitHub release from the changelog entry:
+
+```bash
+gh release create "v$(node -p 'require("./package.json").version')" \
+  --notes-file <(npm run --silent release-notes)
+```
+
+`CHANGELOG.md` keeps one long line per paragraph rather than hard-wrapping. GitHub renders release notes with GFM hard line breaks, so a wrapped source would show ragged breaks mid-sentence; leaving it unwrapped means the section copies across verbatim and `release-notes.sh` never has to reformat anything.
+
 ## License
 
 MIT
